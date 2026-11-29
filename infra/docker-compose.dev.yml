@@ -1,0 +1,10 @@
+# Local development overrides: exposes Postgres on localhost:5432 so you can also run
+# the API with `uvicorn --reload` and run the tests.
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml --env-file .env.example up -d
+services:
+  db:
+    ports:
+      - "127.0.0.1:5432:5432"
+  api:
+    environment:
+      ENVIRONMENT: development
