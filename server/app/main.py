@@ -19,5 +19,9 @@ app.include_router(auth.router)
 
 @app.get("/health", tags=["meta"])
 def health(db: DbSession) -> dict:
-    postgis = db.scalar(text("SELECT postgis_lib_version()"))
-    return {"status": "ok", "postgis": postgis}
+    backend = db.get_bind().dialect.name
+    if backend == "sqlite":
+        version = db.scalar(text("SELECT sqlite_version()"))
+    else:
+        version = db.scalar(text("SELECT version()"))
+    return {"status": "ok", "database": backend, "version": version}

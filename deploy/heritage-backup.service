@@ -1,0 +1,9 @@
+# /etc/systemd/system/heritage-backup.service
+[Unit]
+Description=Back up the Riyadh Heritage SQLite database
+
+[Service]
+Type=oneshot
+ExecStart=/srv/heritage/deploy/backup.sh
+Nice=10
+IOSchedulingClass=idle

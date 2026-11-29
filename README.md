@@ -5,57 +5,30 @@ A location-based mobile game set in Riyadh's old city: walk to real places, coll
 | Folder | What it is |
 |---|---|
 | `app/` | Expo (React Native, TypeScript) app for Android and iOS. Built with EAS. |
-| `server/` | FastAPI API, with PostgreSQL + PostGIS and Alembic migrations. |
-| `infra/` | Docker Compose stack, Nginx site config and the deploy script for the droplet. |
-| `.github/workflows/` | CI (server tests and app typecheck) and auto-deploy on push to `main`. |
+| `server/` | FastAPI API with SQLite and Alembic migrations. |
+| `deploy/` | Production setup for the droplet: a systemd service (gunicorn on a unix socket), `update.sh`, backups and an Nginx example. **See [deploy/DEPLOY.md](deploy/DEPLOY.md).** |
+| `infra/` | Docker Compose for **local development only**. |
+| `.github/workflows/` | CI only: server tests on Python 3.12 and an app typecheck. |
 
 **Rule: all game logic runs on the server.** That covers spawns, distance checks, catching and rewards. The app sends what the player does and draws what the server returns.
 
 ## Status: Phase 1 (foundation)
 
 - [x] Monorepo layout
-- [x] FastAPI + PostGIS, with Alembic migrations that run on every deploy
+- [x] FastAPI + SQLite (WAL mode), with Alembic migrations that run on every deploy. Geo queries use a lat/lng bounding box plus haversine (`server/app/core/geo.py`), so no spatial extension is needed
 - [x] JWT auth: register or log in with email or phone (Saudi `05…` numbers are normalised to `+966…`) and a password; `GET /auth/me`
-- [x] Docker Compose stack (api + postgis). The API listens on `127.0.0.1` only, behind the host's Nginx with HTTPS
-- [x] GitHub Action: run tests, then SSH into the droplet and run `infra/deploy.sh`
+- [x] Droplet deploy in the same style as the other apps: systemd + gunicorn on a unix socket, `/etc/heritage/env`, `deploy/update.sh`, daily backups and a backup before each deploy
 - [x] Expo app: login and signup, and a live map centred on the player with a warm desert map style
-- [ ] **Hisham:** set up the droplet, secrets and domain (below)
+- [ ] **Droplet session:** first-time setup from `deploy/DEPLOY.md`, Nginx and certbot for the API domain
 - [ ] **Hisham:** install the preview APK on a real phone and confirm the map and your location show up
 
----
+## Deploying the API
 
-## 1. Droplet setup (one time)
+See [deploy/DEPLOY.md](deploy/DEPLOY.md) for first-time setup. After that, every deploy is one command, run as root on the droplet:
 
 ```bash
-# On the droplet (Docker + Compose plugin, Nginx and certbot already installed)
-git clone git@github.com:HishamHikami/heritage.git /opt/heritage   # or any path; this is DEPLOY_PATH
-cd /opt/heritage/infra
-cp .env.example .env
-# Edit .env: set POSTGRES_PASSWORD (openssl rand -hex 24) and JWT_SECRET (openssl rand -hex 32)
-./deploy.sh                      # builds, migrates, health-checks
-curl http://127.0.0.1:8000/health   # -> {"status":"ok","postgis":"3.5..."}
+/srv/heritage/deploy/update.sh
 ```
-
-Then set up Nginx and HTTPS for the API subdomain (for example `api.yourdomain.com`). Point an A record at the droplet first. The steps are at the top of [`infra/nginx/heritage-api.conf`](infra/nginx/heritage-api.conf). The config proxies to the API, rate-limits `/auth/`, and serves `/assets/` from `/var/www/heritage-assets` for game art later.
-
-If port 8000 is already used on the droplet, set `API_PORT` in `infra/.env` and change the port in the Nginx config to match.
-
-## 2. Auto-deploy (GitHub Action)
-
-The workflow is [`.github/workflows/ci-deploy.yml`](.github/workflows/ci-deploy.yml). Every push runs the tests. A push to `main` also deploys when the tests pass.
-
-1. Create a deploy key pair: `ssh-keygen -t ed25519 -f heritage_deploy -N ""`. Add `heritage_deploy.pub` to `~/.ssh/authorized_keys` for the deploy user on the droplet. That user needs to be able to run `docker` and must have read access to the repo (a GitHub deploy key on the droplet, or HTTPS with a token).
-2. In GitHub, go to **Settings → Environments** and create an environment named `production`. Add these secrets to it:
-
-| Secret | Value |
-|---|---|
-| `DROPLET_HOST` | the droplet IP or hostname |
-| `DROPLET_USER` | the deploy user |
-| `DROPLET_SSH_KEY` | the contents of the private key `heritage_deploy` |
-| `DEPLOY_PATH` | for example `/opt/heritage` |
-| `DROPLET_PORT` | optional, defaults to 22 |
-
-The deploy runs `git pull` (fast-forward only), then `docker compose up -d --build`. The api container runs `alembic upgrade head` and then starts uvicorn. If `/health` doesn't pass, the job fails and prints the logs.
 
 ## 3. Mobile app
 
@@ -83,21 +56,20 @@ Store builds use `npx eas-cli@latest build --profile production` (AAB and IPA), 
 
 ### Local development
 ```bash
-# API + DB on your machine
-cd infra && docker compose -f docker-compose.yml -f docker-compose.dev.yml --env-file .env.example up -d
+# API on your machine (either way)
+cd infra && docker compose up --build
+# or: cd server && python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/alembic upgrade head && .venv/bin/uvicorn app.main:app --reload --host 0.0.0.0
 # App (Expo Go works for quick UI checks; set EXPO_PUBLIC_API_URL to your LAN IP)
 cd app && cp .env.example .env && npx expo start
 ```
 
 ### Server tests
 ```bash
-cd server && python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-createdb heritage_test   # in the PostGIS container: docker exec heritage-db-1 createdb -U heritage heritage_test
-TEST_DATABASE_URL=postgresql+psycopg://heritage:<password>@localhost:5432/heritage_test .venv/bin/pytest
+cd server && .venv/bin/pytest     # uses a throwaway SQLite file, no setup needed
 ```
 
 ## Secrets
-None are in the repo. On the droplet they live in `infra/.env`. Mobile secrets are EAS environment variables, and deploy secrets are GitHub environment secrets. `.gitignore` blocks `.env*` files (except the `.env.example` files) and signing keys.
+None are in the repo. On the droplet they live in `/etc/heritage/env` (root, `chmod 600`), and mobile secrets are EAS environment variables. `.gitignore` blocks `.env*` files (except the `.env.example` files), signing keys and local `*.db` files.
 
 ## Next: Phase 2 (core game)
-Spots (PostGIS points), server-side spawns, a catch endpoint with a ~50 m server-side distance check and a speed lock above ~20 km/h, and the collection book.
+Spots (lat/lng), server-side spawns, a catch endpoint with a ~50 m server-side distance check and a speed lock above ~20 km/h, and the collection book.

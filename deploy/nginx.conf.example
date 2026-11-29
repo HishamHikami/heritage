@@ -1,0 +1,38 @@
+# /etc/nginx/sites-available/heritage   (replace api.example.com with the real API domain)
+# After enabling:  nginx -t && systemctl reload nginx && certbot --nginx -d api.example.com
+# certbot adds the 443 server block and the HTTP->HTTPS redirect.
+
+upstream heritage_api {
+    server unix:/run/heritage/gunicorn.sock fail_timeout=0;
+}
+
+# Slow down password guessing on /auth/ (per client IP).
+limit_req_zone $binary_remote_addr zone=heritage_auth:10m rate=10r/m;
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name api.example.com;
+
+    client_max_body_size 5m;
+
+    # Game art and other static files (Phase 2+).
+    location /assets/ {
+        alias /var/www/heritage-assets/;
+        expires 7d;
+        add_header Cache-Control "public";
+        access_log off;
+    }
+
+    location /auth/ {
+        limit_req zone=heritage_auth burst=10 nodelay;
+        limit_req_status 429;
+        include proxy_params;
+        proxy_pass http://heritage_api;
+    }
+
+    location / {
+        include proxy_params;
+        proxy_pass http://heritage_api;
+    }
+}

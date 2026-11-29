@@ -1,4 +1,4 @@
-"""enable postgis, create users
+"""create users
 
 Revision ID: 0001
 Revises:
@@ -14,7 +14,6 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.execute("CREATE EXTENSION IF NOT EXISTS postgis")
     op.create_table(
         "users",
         sa.Column("id", sa.Uuid(), primary_key=True),

@@ -31,3 +31,8 @@ npm-debug.*
 .DS_Store
 .idea/
 .vscode/
+
+# Local SQLite databases
+*.db
+*.db-wal
+*.db-shm

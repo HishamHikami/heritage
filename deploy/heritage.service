@@ -1,0 +1,45 @@
+# /etc/systemd/system/heritage.service
+# Riyadh Heritage API: gunicorn + uvicorn workers on a unix socket, proxied by Nginx.
+[Unit]
+Description=Riyadh Heritage API (gunicorn)
+After=network.target
+
+[Service]
+Type=notify
+User=heritage
+# Group www-data so Nginx can use the socket (dir 0750, socket 0770 via --umask 007).
+Group=www-data
+WorkingDirectory=/srv/heritage/server
+EnvironmentFile=/etc/heritage/env
+# Creates /run/heritage (socket) and /var/lib/heritage (SQLite DB), owned by heritage.
+RuntimeDirectory=heritage
+RuntimeDirectoryMode=0750
+StateDirectory=heritage
+StateDirectoryMode=0750
+ExecStart=/srv/heritage/.venv/bin/gunicorn app.main:app \
+    --worker-class uvicorn.workers.UvicornWorker \
+    --workers 2 \
+    --bind unix:/run/heritage/gunicorn.sock \
+    --umask 007 \
+    --timeout 30 \
+    --graceful-timeout 20 \
+    --access-logfile - \
+    --forwarded-allow-ips '*'
+ExecReload=/bin/kill -s HUP $MAINPID
+UMask=0027
+Restart=on-failure
+RestartSec=3
+KillMode=mixed
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+MemoryMax=300M
+
+[Install]
+WantedBy=multi-user.target

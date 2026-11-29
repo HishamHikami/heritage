@@ -1,0 +1,11 @@
+# /etc/systemd/system/heritage-backup.timer
+[Unit]
+Description=Daily Riyadh Heritage database backup
+
+[Timer]
+OnCalendar=*-*-* 03:40:00
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

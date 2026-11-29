@@ -3,10 +3,10 @@ def register(client, **kw):
     return client.post("/auth/register", json=body)
 
 
-def test_health_reports_postgis(client):
+def test_health_reports_database(client):
     r = client.get("/health")
     assert r.status_code == 200
-    assert r.json()["postgis"]
+    assert r.json()["database"] == "sqlite"
 
 
 def test_register_login_me_with_email(client):
