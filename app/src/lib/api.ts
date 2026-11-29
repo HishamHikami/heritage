@@ -1,7 +1,8 @@
 // Thin client for the FastAPI backend. All game rules live on the server;
 // the app only sends what the player does and renders what comes back.
 
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000').replace(/\/$/, '');
+// Production API by default; set EXPO_PUBLIC_API_URL (e.g. in app/.env) to point at a local server.
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'https://heritage-api.halacreative.com').replace(/\/$/, '');
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
