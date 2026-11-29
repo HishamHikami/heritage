@@ -1,0 +1,113 @@
+# Builds the Android test APK on GitHub (no Expo account or EAS).
+# MANUAL ONLY: it never runs on push. Start it from Actions → "Android APK" → Run workflow.
+#
+# Repository secrets used (Settings → Secrets and variables → Actions):
+#   GOOGLE_MAPS_API_KEY          required for map tiles (built into the APK; restrict it to the
+#                                package + signing SHA-1 in Google Cloud)
+#   ANDROID_KEYSTORE_BASE64      release signing key (base64 of a .jks or .p12 file)
+#   ANDROID_KEYSTORE_PASSWORD
+#   ANDROID_KEY_ALIAS
+#   ANDROID_KEY_PASSWORD         (for .p12 files this is usually the same as the keystore password)
+# Without the keystore secrets, the APK is signed with a throwaway debug key: fine for a
+# first test, but testers must uninstall it before installing a properly signed one.
+name: Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: "API base URL"
+        default: "https://heritage-api.halacreative.com"
+        required: true
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: app
+    env:
+      EXPO_PUBLIC_API_URL: ${{ inputs.api_url }}
+      GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+      APP_VERSION_CODE: ${{ github.run_number }}
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Check secrets
+        run: |
+          if [ -z "$GOOGLE_MAPS_API_KEY" ]; then
+            echo "::warning::GOOGLE_MAPS_API_KEY is not set: the app will run but the map will be blank."
+          fi
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      # Generates android/ from app.config.ts (Continuous Native Generation). Never committed.
+      - name: Expo prebuild
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Gradle assembleRelease
+        working-directory: app/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+
+      - name: Sign APK
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          IN=android/app/build/outputs/apk/release/app-release.apk
+          OUT="$RUNNER_TEMP/riyadh-heritage-${APP_VERSION_CODE}.apk"
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          if [ -n "${KEYSTORE_B64:-}" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            "$APKSIGNER" sign --ks "$RUNNER_TEMP/release.keystore" \
+              --ks-pass env:KS_PASS --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASS \
+              --out "$OUT" "$IN"
+            rm -f "$RUNNER_TEMP/release.keystore"
+            echo "Signed with the release key."
+          else
+            cp "$IN" "$OUT"   # the Expo template already signs release builds with the debug key
+            echo "::warning::No release keystore secrets: APK is signed with the debug key (test only)."
+          fi
+          "$APKSIGNER" verify --print-certs "$OUT" | grep -E "SHA-256|SHA-1" || true
+          echo "APK_PATH=$OUT" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: riyadh-heritage-apk-${{ github.run_number }}
+          path: ${{ env.APK_PATH }}
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Summary
+        run: |
+          {
+            echo "### Riyadh Heritage APK #${APP_VERSION_CODE}"
+            echo "- API: \`${EXPO_PUBLIC_API_URL}\`"
+            echo "- Commit: \`${GITHUB_SHA::7}\`"
+            echo "- Download it from **Artifacts** below, unzip it, and open the .apk on the phone."
+          } >> "$GITHUB_STEP_SUMMARY"

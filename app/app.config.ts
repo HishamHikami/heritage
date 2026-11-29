@@ -1,9 +1,11 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
-// Build-time values come from EAS environment variables (see eas.json and README).
-// Nothing secret is committed: GOOGLE_MAPS_API_KEY is injected at build time.
+// Build-time values come from environment variables set by the GitHub Actions build
+// (.github/workflows/android-apk.yml). Nothing secret is committed.
 const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY ?? '';
 const BUNDLE_ID = process.env.APP_BUNDLE_ID ?? 'com.riyadhheritage.app';
+// Must increase with every APK so Android installs it as an update (CI uses the run number).
+const VERSION_CODE = Number(process.env.APP_VERSION_CODE ?? '1');
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -24,6 +26,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: BUNDLE_ID,
+    versionCode: VERSION_CODE,
     adaptiveIcon: {
       backgroundColor: '#F3E6D0',
       foregroundImage: './assets/android-icon-foreground.png',
@@ -54,7 +57,4 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
   ],
-  extra: {
-    eas: process.env.EAS_PROJECT_ID ? { projectId: process.env.EAS_PROJECT_ID } : undefined,
-  },
 });
