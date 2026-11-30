@@ -110,12 +110,14 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/dist.p12"
 
+      # Keep the IPA even if the TestFlight upload step failed after building it.
       - uses: actions/upload-artifact@v4
+        if: success() || failure()
         with:
           name: riyadh-heritage-ipa-${{ github.run_number }}
           path: app/build/RiyadhHeritage.ipa
           retention-days: 30
-          if-no-files-found: error
+          if-no-files-found: warn
 
       - name: Summary
         run: |
