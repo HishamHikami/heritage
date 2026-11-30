@@ -6,7 +6,7 @@ default_platform(:ios)
 platform :ios do
   desc "Sign, build the IPA and (optionally) upload it to TestFlight"
   lane :release do
-    bundle_id = ENV.fetch("APP_BUNDLE_ID", "com.riyadhheritage.app")
+    bundle_id = ENV.fetch("APP_BUNDLE_ID", "com.halacreative.heritage")
     team_id = ENV.fetch("APPLE_TEAM_ID")
     ios_dir = File.expand_path("../ios", __dir__)
     workspace = Dir["#{ios_dir}/*.xcworkspace"].first or UI.user_error!("No .xcworkspace in ios/: did prebuild + pod install run?")

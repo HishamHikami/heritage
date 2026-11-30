@@ -49,8 +49,8 @@ In one Google Cloud project (with billing enabled; map loads in mobile apps are 
 
 | Secret | Restrictions in Google Cloud |
 |---|---|
-| `GOOGLE_MAPS_ANDROID_API_KEY` | Application: **Android apps**, package `com.riyadhheritage.app` + the release key's SHA-1. API: **Maps SDK for Android** only. |
-| `GOOGLE_MAPS_IOS_API_KEY` | Application: **iOS apps**, bundle ID `com.riyadhheritage.app`. API: **Maps SDK for iOS** only. |
+| `GOOGLE_MAPS_ANDROID_API_KEY` | Application: **Android apps**, package `com.halacreative.heritage` + the release key's SHA-1. API: **Maps SDK for Android** only. |
+| `GOOGLE_MAPS_IOS_API_KEY` | Application: **iOS apps**, bundle ID `com.halacreative.heritage`. API: **Maps SDK for iOS** only. |
 
 There are two keys because a key can be restricted to Android apps *or* iOS apps, not both. Each key is built into its app, so it must be locked to that app.
 
@@ -70,7 +70,7 @@ keytool -list -v -keystore release.jks -alias heritage | grep SHA1   # for the M
 Without these secrets, the workflow still builds an APK signed with a throwaway debug key. That's fine for one test, but testers must uninstall it before installing a release-signed one.
 
 ### iPhone signing (Apple Developer account)
-1. **App ID:** at developer.apple.com → Certificates, IDs & Profiles → Identifiers, register the bundle ID `com.riyadhheritage.app`.
+1. **App ID:** at developer.apple.com → Certificates, IDs & Profiles → Identifiers, register the bundle ID `com.halacreative.heritage`.
 2. **App record:** in App Store Connect → Apps → **+**, create the app with that bundle ID. TestFlight uploads need it.
 3. **API key:** in App Store Connect → Users and Access → Integrations → App Store Connect API, create a key with the **App Manager** role. Download the `.p8` file (you can only download it once).
 4. **Distribution certificate:** no Mac is needed. Run this on any Linux machine (for example the droplet):

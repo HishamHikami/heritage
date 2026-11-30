@@ -5,7 +5,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 // One Google Maps key per platform, so each can be restricted to its own app in Google Cloud.
 const GOOGLE_MAPS_ANDROID_API_KEY = process.env.GOOGLE_MAPS_ANDROID_API_KEY ?? '';
 const GOOGLE_MAPS_IOS_API_KEY = process.env.GOOGLE_MAPS_IOS_API_KEY ?? '';
-const BUNDLE_ID = process.env.APP_BUNDLE_ID ?? 'com.riyadhheritage.app';
+const BUNDLE_ID = process.env.APP_BUNDLE_ID ?? 'com.halacreative.heritage';
 // Must increase with every build so phones/TestFlight accept it as an update (CI uses the run number).
 const BUILD_NUMBER = process.env.APP_BUILD_NUMBER ?? '1';
 
