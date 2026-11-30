@@ -93,6 +93,13 @@ Without these secrets, the workflow still builds an APK signed with a throwaway 
 
 The provisioning profile is created and downloaded automatically by fastlane ([`app/fastlane/Fastfile`](app/fastlane/Fastfile)), using the API key. After an upload, Apple processes the build for about 10–30 minutes. Then add testers in App Store Connect → TestFlight.
 
+### Renewals and where the signing keys live
+| What | Expires | Where |
+|---|---|---|
+| Android release key (`heritage`, SHA-1 `3A:E5:E8:87:…:87:67`) | Apr 2054 | `/root/heritage-signing/` on the droplet + Hisham's password manager. **Never regenerate it**: installed apps could no longer be updated. |
+| Apple Distribution certificate (SHA-1 `41:4D:B6:21:…:B9:02`) | **30 Nov 2027** | `/root/heritage-signing/ios/` on the droplet. Before it expires, make a new CSR, create a new certificate, and update `IOS_DIST_CERT_P12_BASE64` / `IOS_DIST_CERT_PASSWORD`. Apps already on the App Store aren't affected when it expires. |
+| App Store Connect API key (`Heritage CI`) | Doesn't expire | `.p8` file in Hisham's password manager; revoke it in App Store Connect if leaked. |
+
 **Phase 1 acceptance test on the phone:** open the app, create an account, allow location, and check that the desert-styled map shows your blue dot. The top card should show your coordinates and accuracy. Pan away, then tap **Centre on me**.
 
 ### Local development
