@@ -39,3 +39,6 @@ npm-debug.*
 
 # iOS build output (fastlane)
 /app/build/
+
+# Downloaded app builds
+/builds/
