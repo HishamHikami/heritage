@@ -1,0 +1,5 @@
+source "https://rubygems.org"
+
+# iOS signing, build and TestFlight upload (.github/workflows/ios-testflight.yml)
+gem "fastlane", "~> 2.242"
+gem "cocoapods", "~> 1.17"

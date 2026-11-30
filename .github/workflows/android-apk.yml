@@ -2,8 +2,8 @@
 # MANUAL ONLY: it never runs on push. Start it from Actions → "Android APK" → Run workflow.
 #
 # Repository secrets used (Settings → Secrets and variables → Actions):
-#   GOOGLE_MAPS_API_KEY          required for map tiles (built into the APK; restrict it to the
-#                                package + signing SHA-1 in Google Cloud)
+#   GOOGLE_MAPS_ANDROID_API_KEY  required for map tiles (built into the APK; restrict it to
+#                                Android apps: package + signing SHA-1, and Maps SDK for Android)
 #   ANDROID_KEYSTORE_BASE64      release signing key (base64 of a .jks or .p12 file)
 #   ANDROID_KEYSTORE_PASSWORD
 #   ANDROID_KEY_ALIAS
@@ -33,8 +33,8 @@ jobs:
         working-directory: app
     env:
       EXPO_PUBLIC_API_URL: ${{ inputs.api_url }}
-      GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
-      APP_VERSION_CODE: ${{ github.run_number }}
+      GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
+      APP_BUILD_NUMBER: ${{ github.run_number }}
       NODE_ENV: production
     steps:
       - uses: actions/checkout@v4
@@ -54,8 +54,8 @@ jobs:
 
       - name: Check secrets
         run: |
-          if [ -z "$GOOGLE_MAPS_API_KEY" ]; then
-            echo "::warning::GOOGLE_MAPS_API_KEY is not set: the app will run but the map will be blank."
+          if [ -z "$GOOGLE_MAPS_ANDROID_API_KEY" ]; then
+            echo "::warning::GOOGLE_MAPS_ANDROID_API_KEY is not set: the app will run but the map will be blank."
           fi
 
       - run: npm ci
@@ -80,7 +80,7 @@ jobs:
         run: |
           set -euo pipefail
           IN=android/app/build/outputs/apk/release/app-release.apk
-          OUT="$RUNNER_TEMP/riyadh-heritage-${APP_VERSION_CODE}.apk"
+          OUT="$RUNNER_TEMP/riyadh-heritage-${APP_BUILD_NUMBER}.apk"
           APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
           if [ -n "${KEYSTORE_B64:-}" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
@@ -106,7 +106,7 @@ jobs:
       - name: Summary
         run: |
           {
-            echo "### Riyadh Heritage APK #${APP_VERSION_CODE}"
+            echo "### Riyadh Heritage APK #${APP_BUILD_NUMBER}"
             echo "- API: \`${EXPO_PUBLIC_API_URL}\`"
             echo "- Commit: \`${GITHUB_SHA::7}\`"
             echo "- Download it from **Artifacts** below, unzip it, and open the .apk on the phone."

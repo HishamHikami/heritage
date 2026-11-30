@@ -4,11 +4,11 @@ A location-based mobile game set in Riyadh's old city: walk to real places, coll
 
 | Folder | What it is |
 |---|---|
-| `app/` | Expo (React Native, TypeScript) app for Android and iOS. The APK is built on GitHub Actions. |
+| `app/` | Expo (React Native, TypeScript) app for Android and iOS. Both are built on GitHub Actions. |
 | `server/` | FastAPI API with SQLite and Alembic migrations. |
 | `deploy/` | Production setup for the droplet: a systemd service (gunicorn on a unix socket), `update.sh`, backups and an Nginx example. **See [deploy/DEPLOY.md](deploy/DEPLOY.md).** |
 | `infra/` | Docker Compose for **local development only**. |
-| `.github/workflows/` | `ci.yml`: server tests (Python 3.12) + app typecheck, on pushes to `main` and on PRs. `android-apk.yml`: manual APK build. |
+| `.github/workflows/` | `ci.yml`: server tests (Python 3.12) + app typecheck, on pushes to `main` and on PRs. `android-apk.yml` / `ios-testflight.yml`: manual app builds. |
 
 **Rule: all game logic runs on the server.** That covers spawns, distance checks, catching and rewards. The app sends what the player does and draws what the server returns.
 
@@ -20,8 +20,8 @@ A location-based mobile game set in Riyadh's old city: walk to real places, coll
 - [x] Droplet deploy in the same style as the other apps: systemd + gunicorn on a unix socket, `/etc/heritage/env`, `deploy/update.sh`, daily backups and a backup before each deploy
 - [x] Expo app: login and signup, and a live map centred on the player with a warm desert map style
 - [x] Deployed on the droplet at `https://heritage-api.halacreative.com`, from `main`
-- [x] Manual GitHub Actions workflow to build the Android APK (not run yet)
-- [ ] **Hisham:** fix GitHub billing, add the build secrets, approve the first APK build, then test it on a real phone
+- [x] Manual GitHub Actions workflows for the Android APK and the iPhone TestFlight build (not run yet)
+- [ ] **Hisham:** fix GitHub billing, add the build secrets, approve the first builds, then test on real phones
 
 ## Deploying the API
 
@@ -31,30 +31,67 @@ See [deploy/DEPLOY.md](deploy/DEPLOY.md) for first-time setup. After that, every
 /srv/heritage/deploy/update.sh
 ```
 
-## 3. Mobile app
+## Mobile app (Android + iPhone)
 
-The Android APK is built on **GitHub Actions** with Gradle. No Expo account or EAS is used. The workflow is [`.github/workflows/android-apk.yml`](.github/workflows/android-apk.yml). It is **manual only**: it never runs on push. To start it, go to **Actions → Android APK → Run workflow**. When it finishes, the APK is under the run's **Artifacts**.
+Both apps are built on **GitHub Actions**. No Expo account or EAS is used. Both workflows are **manual only**: they never run on push. To start one, go to **Actions → (workflow) → Run workflow**.
 
-### One-time setup (repository secrets)
-Add these under **Settings → Secrets and variables → Actions**:
+| Workflow | Runner | Output |
+|---|---|---|
+| [`android-apk.yml`](.github/workflows/android-apk.yml) | Linux | A signed `.apk` under the run's **Artifacts**. Install it directly on Android phones. |
+| [`ios-testflight.yml`](.github/workflows/ios-testflight.yml) | macOS (billed at a higher rate) | A signed `.ipa`, uploaded to **TestFlight** and also kept under Artifacts. |
 
-| Secret | What it is |
+Each run uses its run number as the build number, so newer builds install as updates. The API URL defaults to `https://heritage-api.halacreative.com`.
+
+All secrets below go in **Settings → Secrets and variables → Actions → Repository secrets**. Never commit them or paste them in chat.
+
+### Google Maps keys (one per platform)
+In one Google Cloud project (with billing enabled; map loads in mobile apps are free), enable **Maps SDK for Android** and **Maps SDK for iOS**, then create **two** API keys:
+
+| Secret | Restrictions in Google Cloud |
 |---|---|
-| `GOOGLE_MAPS_API_KEY` | Google Cloud key with **Maps SDK for Android** enabled. Restrict it to package `com.riyadhheritage.app` + the signing SHA-1 (the build log prints it). |
-| `ANDROID_KEYSTORE_BASE64` | Release signing key, base64-encoded (`base64 -w0 release.jks`). |
-| `ANDROID_KEYSTORE_PASSWORD` | Keystore password. |
-| `ANDROID_KEY_ALIAS` | Key alias inside the keystore. |
-| `ANDROID_KEY_PASSWORD` | Key password (same as the keystore password for `.p12` files). |
+| `GOOGLE_MAPS_ANDROID_API_KEY` | Application: **Android apps**, package `com.riyadhheritage.app` + the release key's SHA-1. API: **Maps SDK for Android** only. |
+| `GOOGLE_MAPS_IOS_API_KEY` | Application: **iOS apps**, bundle ID `com.riyadhheritage.app`. API: **Maps SDK for iOS** only. |
 
-Create the signing key once, and **keep a backup**. Every future update must be signed with it, and it becomes the Play Store upload key:
+There are two keys because a key can be restricted to Android apps *or* iOS apps, not both. Each key is built into its app, so it must be locked to that app.
+
+### Android signing
+| Secret | Value |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | `base64 -w0 release.jks` |
+| `ANDROID_KEYSTORE_PASSWORD` | keystore password |
+| `ANDROID_KEY_ALIAS` | key alias (for example `heritage`) |
+| `ANDROID_KEY_PASSWORD` | key password |
+
+Create it once and **keep a backup**. Every future update must be signed with it, and it becomes the Play Store upload key:
 ```bash
 keytool -genkeypair -v -keystore release.jks -alias heritage -keyalg RSA -keysize 4096 -validity 10000
+keytool -list -v -keystore release.jks -alias heritage | grep SHA1   # for the Maps key restriction
 ```
-Without the keystore secrets, the workflow still produces an APK signed with a throwaway debug key. That's fine for a first test, but testers must uninstall it before installing a release-signed one.
+Without these secrets, the workflow still builds an APK signed with a throwaway debug key. That's fine for one test, but testers must uninstall it before installing a release-signed one.
 
-Each run sets `versionCode` to the run number, so a newer APK installs over an older one. The API URL defaults to `https://heritage-api.halacreative.com` and can be changed when starting a run.
+### iPhone signing (Apple Developer account)
+1. **App ID:** at developer.apple.com → Certificates, IDs & Profiles → Identifiers, register the bundle ID `com.riyadhheritage.app`.
+2. **App record:** in App Store Connect → Apps → **+**, create the app with that bundle ID. TestFlight uploads need it.
+3. **API key:** in App Store Connect → Users and Access → Integrations → App Store Connect API, create a key with the **App Manager** role. Download the `.p8` file (you can only download it once).
+4. **Distribution certificate:** no Mac is needed. Run this on any Linux machine (for example the droplet):
+   ```bash
+   openssl req -new -newkey rsa:2048 -nodes -keyout dist.key -out dist.csr -subj "/CN=Riyadh Heritage Distribution"
+   # Upload dist.csr at developer.apple.com → Certificates → + → "Apple Distribution", download distribution.cer
+   openssl x509 -inform DER -in distribution.cer -out dist.pem
+   openssl pkcs12 -export -legacy -inkey dist.key -in dist.pem -out dist.p12   # choose a password
+   ```
+   Keep `dist.key` and `dist.p12` backed up and private.
 
-iOS builds (TestFlight) will be added later. They need a macOS runner and Apple signing.
+| Secret | Value |
+|---|---|
+| `APPLE_TEAM_ID` | 10-character Team ID (developer.apple.com → Membership) |
+| `APPLE_API_KEY_ID` | Key ID of the App Store Connect API key |
+| `APPLE_API_ISSUER_ID` | Issuer ID shown on the same page |
+| `APPLE_API_KEY_P8_BASE64` | `base64 -w0 AuthKey_XXXX.p8` |
+| `IOS_DIST_CERT_P12_BASE64` | `base64 -w0 dist.p12` |
+| `IOS_DIST_CERT_PASSWORD` | the `.p12` password |
+
+The provisioning profile is created and downloaded automatically by fastlane ([`app/fastlane/Fastfile`](app/fastlane/Fastfile)), using the API key. After an upload, Apple processes the build for about 10–30 minutes. Then add testers in App Store Connect → TestFlight.
 
 **Phase 1 acceptance test on the phone:** open the app, create an account, allow location, and check that the desert-styled map shows your blue dot. The top card should show your coordinates and accuracy. Pan away, then tap **Centre on me**.
 

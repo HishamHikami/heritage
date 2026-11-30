@@ -36,3 +36,6 @@ npm-debug.*
 *.db
 *.db-wal
 *.db-shm
+
+# iOS build output (fastlane)
+/app/build/

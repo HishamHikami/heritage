@@ -1,0 +1,74 @@
+# iOS build + TestFlight upload, run by .github/workflows/ios-testflight.yml on a macOS runner.
+# Expects `npx expo prebuild --platform ios` and `pod install` to have run already.
+# All credentials come from environment variables (GitHub secrets); nothing is stored in the repo.
+default_platform(:ios)
+
+platform :ios do
+  desc "Sign, build the IPA and (optionally) upload it to TestFlight"
+  lane :release do
+    bundle_id = ENV.fetch("APP_BUNDLE_ID", "com.riyadhheritage.app")
+    team_id = ENV.fetch("APPLE_TEAM_ID")
+    ios_dir = File.expand_path("../ios", __dir__)
+    workspace = Dir["#{ios_dir}/*.xcworkspace"].first or UI.user_error!("No .xcworkspace in ios/: did prebuild + pod install run?")
+    scheme = File.basename(workspace, ".xcworkspace")
+    xcodeproj = "#{ios_dir}/#{scheme}.xcodeproj"
+
+    # Temporary keychain on the CI machine, deleted with the runner.
+    setup_ci
+
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch("APPLE_API_KEY_ID"),
+      issuer_id: ENV.fetch("APPLE_API_ISSUER_ID"),
+      key_content: ENV.fetch("APPLE_API_KEY_P8_BASE64"),
+      is_key_content_base64: true,
+      in_house: false
+    )
+
+    # Apple Distribution certificate (made once; see README "iPhone builds").
+    import_certificate(
+      keychain_name: ENV.fetch("MATCH_KEYCHAIN_NAME"),
+      keychain_password: ENV.fetch("MATCH_KEYCHAIN_PASSWORD"),
+      certificate_path: ENV.fetch("IOS_DIST_CERT_PATH"),
+      certificate_password: ENV.fetch("IOS_DIST_CERT_PASSWORD")
+    )
+
+    # App Store provisioning profile for the bundle ID; created on Apple's side if missing,
+    # tied to the certificate imported above.
+    get_provisioning_profile(
+      api_key: api_key,
+      app_identifier: bundle_id,
+      team_id: team_id,
+      readonly: false
+    )
+    profile_name = lane_context[SharedValues::SIGH_NAME]
+
+    update_code_signing_settings(
+      path: xcodeproj,
+      targets: [scheme],
+      use_automatic_signing: false,
+      team_id: team_id,
+      code_sign_identity: "Apple Distribution",
+      profile_name: profile_name,
+      bundle_identifier: bundle_id
+    )
+
+    increment_build_number(xcodeproj: xcodeproj, build_number: ENV.fetch("APP_BUILD_NUMBER", "1"))
+
+    build_app(
+      workspace: workspace,
+      scheme: scheme,
+      configuration: "Release",
+      export_method: "app-store",
+      export_options: { provisioningProfiles: { bundle_id => profile_name } },
+      output_directory: File.expand_path("../build", __dir__),
+      output_name: "RiyadhHeritage.ipa",
+      clean: true
+    )
+
+    if ENV["UPLOAD_TO_TESTFLIGHT"] == "true"
+      upload_to_testflight(api_key: api_key, skip_waiting_for_build_processing: true)
+    else
+      UI.important("UPLOAD_TO_TESTFLIGHT is not 'true': IPA built but not uploaded.")
+    end
+  end
+end
