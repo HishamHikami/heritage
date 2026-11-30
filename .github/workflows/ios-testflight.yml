@@ -79,6 +79,8 @@ jobs:
 
       - name: Typecheck
         run: npx tsc --noEmit
+      - name: Native module versions match the Expo SDK
+        run: npm run check:native
 
       # Generates ios/ from app.config.ts (Continuous Native Generation). Never committed.
       - name: Expo prebuild
