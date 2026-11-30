@@ -16,11 +16,14 @@ platform :ios do
     # Temporary keychain on the CI machine, deleted with the runner.
     setup_ci
 
+    # APPLE_API_KEY_P8 may be the .p8 file's text as-is (-----BEGIN PRIVATE KEY-----...) or its base64.
+    p8 = ENV.fetch("APPLE_API_KEY_P8").strip
+    p8_is_pem = p8.include?("BEGIN PRIVATE KEY")
     api_key = app_store_connect_api_key(
-      key_id: ENV.fetch("APPLE_API_KEY_ID"),
-      issuer_id: ENV.fetch("APPLE_API_ISSUER_ID"),
-      key_content: ENV.fetch("APPLE_API_KEY_P8_BASE64"),
-      is_key_content_base64: true,
+      key_id: ENV.fetch("APPLE_API_KEY_ID").strip,
+      issuer_id: ENV.fetch("APPLE_API_ISSUER_ID").strip,
+      key_content: p8_is_pem ? p8.gsub("\r", "") : p8.gsub(/\s/, ""),
+      is_key_content_base64: !p8_is_pem,
       in_house: false
     )
 

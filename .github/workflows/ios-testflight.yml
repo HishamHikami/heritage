@@ -7,7 +7,7 @@
 #   APPLE_TEAM_ID                10-character Team ID (developer.apple.com → Membership)
 #   APPLE_API_KEY_ID             App Store Connect API key (Users and Access → Integrations)
 #   APPLE_API_ISSUER_ID
-#   APPLE_API_KEY_P8_BASE64      base64 of the AuthKey_XXXX.p8 file
+#   APPLE_API_KEY_P8             contents of the AuthKey_XXXX.p8 file (paste as-is; base64 also accepted)
 #   IOS_DIST_CERT_P12_BASE64     Apple Distribution certificate + private key, base64 of the .p12
 #   IOS_DIST_CERT_PASSWORD       password of that .p12
 name: iOS TestFlight
@@ -49,7 +49,7 @@ jobs:
           T: ${{ secrets.APPLE_TEAM_ID }}
           K: ${{ secrets.APPLE_API_KEY_ID }}
           I: ${{ secrets.APPLE_API_ISSUER_ID }}
-          P: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          P: ${{ secrets.APPLE_API_KEY_P8 }}
           C: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
           W: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
         run: |
@@ -57,7 +57,7 @@ jobs:
           [ -n "$T" ] || missing="$missing APPLE_TEAM_ID"
           [ -n "$K" ] || missing="$missing APPLE_API_KEY_ID"
           [ -n "$I" ] || missing="$missing APPLE_API_ISSUER_ID"
-          [ -n "$P" ] || missing="$missing APPLE_API_KEY_P8_BASE64"
+          [ -n "$P" ] || missing="$missing APPLE_API_KEY_P8"
           [ -n "$C" ] || missing="$missing IOS_DIST_CERT_P12_BASE64"
           [ -n "$W" ] || missing="$missing IOS_DIST_CERT_PASSWORD"
           if [ -n "$missing" ]; then echo "::error::Missing secrets:$missing"; exit 1; fi
@@ -100,7 +100,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
-          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
           IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
           FASTLANE_SKIP_UPDATE_CHECK: "1"
           FASTLANE_HIDE_CHANGELOG: "1"

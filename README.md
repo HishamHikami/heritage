@@ -87,7 +87,7 @@ Without these secrets, the workflow still builds an APK signed with a throwaway 
 | `APPLE_TEAM_ID` | 10-character Team ID (developer.apple.com → Membership) |
 | `APPLE_API_KEY_ID` | Key ID of the App Store Connect API key |
 | `APPLE_API_ISSUER_ID` | Issuer ID shown on the same page |
-| `APPLE_API_KEY_P8_BASE64` | `base64 -w0 AuthKey_XXXX.p8` |
+| `APPLE_API_KEY_P8` | Contents of `AuthKey_XXXX.p8`, pasted as-is from Notepad (base64 also accepted) |
 | `IOS_DIST_CERT_P12_BASE64` | `base64 -w0 dist.p12` |
 | `IOS_DIST_CERT_PASSWORD` | the `.p12` password |
 
